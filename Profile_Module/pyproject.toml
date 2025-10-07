@@ -1,0 +1,12 @@
+[project]
+name = "profile-module"
+version = "0.1.0"
+description = "Dataset profiling workflow engine for analyzing CSV data and classifying columns"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.0.0",
+    "numpy>=1.24.0",
+    "pyyaml>=6.0.0",
+    "reportlab>=4.0.0",
+]

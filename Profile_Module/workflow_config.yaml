@@ -1,0 +1,270 @@
+# Dataset Profiling Workflow Configuration
+# Simplified configuration for basic column classification
+
+workflow:
+  name: "Enhanced Dataset Column Classification & Analysis Workflow"
+  version: "2.0.0"
+  description: "Automated workflow to analyze datasets, classify columns, and perform type-specific analysis"
+  
+  # Define the sequence of workflow steps
+  steps:
+    - step_name: "extract_dataset"
+      description: "Ask user for dataset path and validate file"
+      required: true
+      
+    - step_name: "read_dataset"
+      description: "Load data into pandas DataFrame"
+      required: true
+      
+    - step_name: "analyze_columns"
+      description: "Analyze each column's characteristics with enhanced temporal detection"
+      required: true
+      
+    - step_name: "classify_columns"
+      description: "Classify columns: temporal first (strict validation), then numerical, categorical, other"
+      required: true
+      classification_order:
+        - "temporal"      # Priority 1: Check for dates/timestamps with strict validation
+        - "numerical"     # Priority 2: Check for numeric data after temporal ruled out
+        - "categorical"   # Priority 3: Check for categorical patterns
+        - "other"         # Priority 4: Default for remaining columns
+      sub_steps:
+        - step_name: "process_numerical_columns"
+          description: "Perform all statistical analysis on numerical columns in single function"
+          target_type: "numerical"
+          required: true
+          operations:
+            - min            # Minimum value
+            - max            # Maximum value
+            - mean           # Average value
+            - median         # Middle value
+            - mode           # Most frequent value
+            - std            # Standard deviation
+            - count          # Number of non-null values
+            - variance       # Variance
+          function: "calculate_numerical_statistics"
+          
+        - step_name: "process_categorical_columns"
+          description: "Perform all frequency analysis on categorical columns in single function"
+          target_type: "categorical"
+          required: true
+          operations:
+            - count          # Total number of values
+            - unique         # Number of unique values
+            - frequency      # Value frequency distribution
+            - top            # Most frequent value (mode)
+            - top_frequency  # Frequency of most common value
+            - value_counts   # Complete frequency table
+          function: "calculate_categorical_statistics"
+          
+        - step_name: "process_temporal_columns"
+          description: "Perform all temporal analysis on date/time columns in single function"
+          target_type: "temporal"
+          required: true
+          operations:
+            - min_date       # Earliest date
+            - max_date       # Latest date
+            - date_range     # Total time span
+            - date_format    # Detected date format
+            - frequency      # Temporal frequency analysis
+            - count          # Number of valid dates
+            - null_count     # Number of null/invalid dates
+            - granularity    # Time granularity (year, month, day, hour, etc.)
+          function: "calculate_temporal_statistics"
+          
+        - step_name: "process_other_columns"
+          description: "Basic processing for other column types (IDs, text, etc.)"
+          target_type: "other"
+          required: false
+          function: "process_other_column_types"
+      
+    - step_name: "generate_report"
+      description: "Create comprehensive PDF analysis report with type-specific statistics"
+      required: true
+
+# Configuration for temporal column analysis
+temporal_analysis:
+  # Date/time detection configuration
+  detection:
+    enabled: true
+    min_success_rate: 0.8        # 80% of values must be parseable as dates
+    sample_size: 100             # Number of values to test for date patterns
+    strict_validation: true      # Enable strict validation to avoid false positives
+    
+  # Validation rules to prevent false positives
+  validation:
+    exclude_simple_integers: true    # Exclude simple integers like age (25, 30, 45)
+    exclude_simple_decimals: true    # Exclude simple decimals like prices (25.99, 30.50)
+    require_date_separators: true    # Require date separators (-, /, :, space, T)
+    min_year: 1900                   # Minimum valid year
+    max_year: 2100                   # Maximum valid year
+    require_valid_months: true       # Months must be 1-12
+    require_valid_days: true         # Days must be 1-31
+    min_date_variety: true           # Multiple dates should span some time
+    
+  # Supported date formats for detection
+  date_formats:
+    - "%Y-%m-%d"                 # 2023-12-25
+    - "%Y/%m/%d"                 # 2023/12/25
+    - "%m/%d/%Y"                 # 12/25/2023
+    - "%d/%m/%Y"                 # 25/12/2023
+    - "%Y-%m-%d %H:%M:%S"        # 2023-12-25 14:30:00
+    - "%Y/%m/%d %H:%M:%S"        # 2023/12/25 14:30:00
+    - "%m/%d/%Y %H:%M:%S"        # 12/25/2023 14:30:00
+    - "%Y-%m-%dT%H:%M:%S"        # ISO format
+    - "%Y-%m-%dT%H:%M:%SZ"       # ISO format with Z
+    - "%Y-%m-%d %H:%M"           # Without seconds
+    - "%B %d, %Y"                # December 25, 2023
+    - "%b %d, %Y"                # Dec 25, 2023
+    
+  # Temporal analysis configuration
+  statistics:
+    enabled: true
+    include_time_components: true # Analyze year, month, day, hour patterns
+    detect_granularity: true     # Auto-detect temporal granularity
+    include_gaps: true           # Detect gaps in temporal sequences
+    
+  # Frequency analysis for temporal data
+  frequency:
+    enabled: true
+    analyze_patterns: true       # Seasonal patterns, trends
+    group_by_period: true        # Group by year, month, day, etc.
+    show_distribution: true      # Show temporal distribution
+    
+  # Data quality for temporal columns
+  quality_checks:
+    max_null_percentage: 90
+    min_valid_dates: 10          # Minimum valid dates for meaningful analysis
+    detect_future_dates: true    # Flag dates in the future
+    detect_outlier_dates: true   # Flag unusually old/new dates
+    validate_date_format: true   # Ensure dates follow expected formats
+    check_date_consistency: true # Check for consistent date formatting within column
+
+# Configuration for column classification logic
+classification:
+  # Classification priority order (1 = highest priority)
+  priority_order:
+    temporal: 1                    # Check temporal first with strict validation
+    binary_categorical: 2          # Check for 0/1 binary values
+    numerical: 3                   # Check numerical after temporal is ruled out
+    categorical: 4                 # Check categorical patterns
+    other: 5                       # Default for remaining columns
+  
+  # Threshold for determining numerical columns (percentage of numeric values)
+  numerical_threshold: 0.8
+  
+  # Maximum unique ratio for categorical classification (e.g., 0.1 = 10% unique values)
+  categorical_max_unique_ratio: 0.1
+  
+  # Maximum unique count for categorical classification
+  categorical_max_unique_count: 50
+  
+  # Temporal column detection settings
+  temporal_success_threshold: 0.8  # 80% of values must be parseable as dates
+  temporal_strict_validation: true # Enable strict validation to prevent false positives
+  
+  # ID column detection settings
+  id_uniqueness_threshold: 0.95    # 95% unique values suggests ID column
+
+# Configuration for numerical column analysis
+numerical_analysis:
+  # Statistical measures configuration
+  statistics:
+    enabled: true
+    decimal_places: 2
+    include_percentiles: false  # 25th, 50th, 75th percentiles
+    
+  # Outlier detection configuration
+  outlier_detection:
+    enabled: true
+    methods:
+      iqr:
+        enabled: true
+        multiplier: 1.5      # IQR multiplier (1.5 is standard)
+      zscore:
+        enabled: true
+        threshold: 3.0       # Z-score threshold (3.0 is standard)
+      modified_zscore:
+        enabled: true
+        threshold: 3.5       # Modified Z-score threshold (3.5 is standard)
+    
+    # Outlier reporting settings
+    reporting:
+      max_outliers_to_show: 10   # Maximum number of outlier values to display
+      include_outlier_bounds: true   # Include bounds information in reports
+      show_outlier_methods: true     # Show comparison of different methods
+    
+  # Data quality thresholds
+  quality_checks:
+    min_sample_size: 10
+    max_null_percentage: 90
+    
+  # Outlier detection (optional)
+  outlier_detection:
+    enabled: false
+    method: "iqr"  # interquartile range method
+
+# Configuration for categorical column analysis  
+categorical_analysis:
+  # Frequency analysis configuration
+  frequency:
+    enabled: true
+    max_categories_display: null  # Show all categories (no limit)
+    show_percentages: true        # Show frequency as percentages
+    sort_by_frequency: true       # Sort categories by frequency
+    
+  # Value distribution analysis
+  distribution:
+    show_top_n: null             # Show all values (no limit)
+    include_rare_values: true     # Include analysis of rare values
+    rare_threshold: 0.01         # Values below 1% considered rare
+    
+  # Data quality for categorical columns
+  quality_checks:
+    max_null_percentage: 95
+    min_categories: 2            # Minimum categories for meaningful analysis
+
+# Reporting configuration
+reporting:
+  # Export format (PDF only)
+  export_format: "pdf"
+  
+  # Output folder for generated reports
+  output_folder: "Output"
+  
+  # Include detailed column analysis in report
+  include_detailed_analysis: true
+  
+  # Report sections configuration
+  sections:
+    dataset_overview: true
+    column_classification: true
+    numerical_statistics: true
+    outlier_analysis: true           # New: Outlier detection results
+    categorical_frequency: true
+    temporal_analysis: true
+    other_column_analysis: true
+    detailed_column_breakdown: true
+  
+  # Formatting preferences
+  formatting:
+    statistics_precision: 2
+    max_categories_in_summary: null  # Show all categories (no limit)
+    show_sample_values: true
+    compact_layout: false
+
+# Logging configuration
+logging:
+  # Include progress indicators
+  show_progress: true
+  
+  # Step-specific logging
+  log_classification_details: true
+  log_temporal_validation: true    # Log temporal validation steps and decisions
+  log_numerical_calculations: true
+  log_categorical_analysis: true
+  log_false_positive_prevention: true  # Log when temporal false positives are prevented
+  
+  # Verbose output
+  verbose_sub_steps: true
+  verbose_temporal_detection: true     # Detailed temporal detection logging
